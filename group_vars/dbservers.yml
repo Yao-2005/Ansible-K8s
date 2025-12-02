@@ -1,0 +1,8 @@
+# 数据库服务器组变量
+mysql_version: "8.0"
+mysql_port: 3306
+mysql_root_password: "{{ vault_mysql_root_password }}"
+
+# 性能配置
+mysql_max_connections: 200
+mysql_innodb_buffer_pool_size: "2G"

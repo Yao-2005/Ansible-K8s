@@ -1,0 +1,60 @@
+#
+# The MySQL database server configuration file for mysqld process
+#
+
+[mysqld]
+# 基本配置
+user = mysql
+pid-file = /var/run/mysqld/mysqld.pid
+socket = /var/run/mysqld/mysqld.sock
+port = {{ mysql_port }}
+basedir = /usr
+datadir = /var/lib/mysql
+
+# 性能优化
+max_connections = {{ mysql_max_connections }}
+max_allowed_packet = 256M
+thread_stack = 256K
+thread_cache_size = 16
+sort_buffer_size = 512K
+read_buffer_size = 512K
+read_rnd_buffer_size = 8M
+join_buffer_size = 1M
+
+# InnoDB配置
+default-storage-engine = InnoDB
+innodb_buffer_pool_size = {{ mysql_innodb_buffer_pool_size }}
+innodb_log_file_size = 512M
+innodb_file_per_table = 1
+innodb_flush_method = O_DIRECT
+innodb_flush_log_at_trx_commit = 2
+innodb_lock_wait_timeout = 50
+
+# 字符集
+character-set-server = utf8mb4
+collation-server = utf8mb4_unicode_ci
+
+# 二进制日志
+log_bin = /var/log/mysql/mysql-bin.log
+server-id = 1
+binlog_format = ROW
+binlog_row_image = MINIMAL
+expire_logs_days = 7
+max_binlog_size = 100M
+
+# 复制配置
+relay-log = /var/log/mysql/mysql-relay-bin
+relay-log-index = /var/log/mysql/mysql-relay-bin.index
+relay-log-info-file = /var/log/mysql/relay-log.info
+master-info-file = /var/log/mysql/master.info
+
+# 日志
+log_error = /var/log/mysql/error.log
+slow_query_log = 1
+slow_query_log_file = /var/log/mysql/slow.log
+long_query_time = 2
+log_queries_not_using_indexes = 1
+
+# 其他
+skip-external-locking
+symbolic-links = 0

@@ -1,0 +1,80 @@
+---
+# 健康检查playbook
+
+- name: "执行系统健康检查"
+  hosts: all
+  gather_facts: yes
+  
+  tasks:
+    - name: "检查磁盘使用"
+      shell: "df -h / | awk 'NR==2 {print $5}' | sed 's/%//'"
+      register: disk_usage
+      changed_when: false
+      tags:
+        - health
+        - disk
+
+    - name: "检查内存使用"
+      shell: "free | grep Mem | awk '{printf(\"%.2f\", $3/$2*100)}'"
+      register: memory_usage
+      changed_when: false
+      tags:
+        - health
+        - memory
+
+    - name: "检查CPU负载"
+      shell: "uptime | awk -F'average:' '{print $2}' | awk '{print $1}'"
+      register: cpu_load
+      changed_when: false
+      tags:
+        - health
+        - cpu
+
+    - name: "检查服务状态"
+      systemd:
+        name: "{{ item }}"
+      register: service_status
+      loop:
+        - ssh
+        - nginx
+        - mysql
+        - php-fpm
+      ignore_errors: yes
+      tags:
+        - health
+        - services
+
+    - name: "检查Nginx连接"
+      uri:
+        url: "http://localhost"
+        method: GET
+      register: nginx_check
+      ignore_errors: yes
+      when: inventory_hostname in groups['webservers']
+      tags:
+        - health
+        - web
+
+    - name: "检查MySQL连接"
+      mysql_query:
+        login_db: mysql
+        query: "SELECT 1"
+      ignore_errors: yes
+      when: inventory_hostname in groups['dbservers']
+      tags:
+        - health
+        - database
+
+    - name: "生成健康检查报告"
+      debug:
+        msg: |
+          === 健康检查报告 ===
+          主机: {{ inventory_hostname }}
+          磁盘使用: {{ disk_usage.stdout }}%
+          内存使用: {{ memory_usage.stdout }}%
+          CPU负载: {{ cpu_load.stdout }}
+          Nginx状态: {{ service_status.results[1].state if inventory_hostname in groups['webservers'] else 'N/A' }}
+          MySQL状态: {{ service_status.results[3].state if inventory_hostname in groups['dbservers'] else 'N/A' }}
+      tags:
+        - health
+        - report

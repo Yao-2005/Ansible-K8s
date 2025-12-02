@@ -1,0 +1,9 @@
+# Web服务器组变量
+nginx_version: "1.24"
+nginx_port: 80
+nginx_ssl_port: 443
+app_port: 8080
+
+# 性能配置
+nginx_worker_processes: "auto"
+nginx_worker_connections: 1024

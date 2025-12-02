@@ -1,0 +1,11 @@
+---
+# 数据库角色处理程序
+
+- name: restart mysql
+  systemd:
+    name: mysql
+    state: restarted
+
+- name: reload mysql
+  command: mysqladmin reload -uroot -p{{ mysql_root_password }}
+  no_log: yes

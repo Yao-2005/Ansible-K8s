@@ -1,0 +1,167 @@
+---
+# 数据库角色 - MySQL安装和配置
+
+- name: "{{ env }} - 安装MySQL服务器"
+  apt:
+    name:
+      - mysql-server
+      - mysql-client
+      - python3-pymysql
+    state: present
+  tags:
+    - database
+    - mysql
+
+- name: "{{ env }} - 启动MySQL服务"
+  systemd:
+    name: mysql
+    enabled: yes
+    state: started
+  tags:
+    - database
+    - mysql
+
+- name: "{{ env }} - 等待MySQL就绪"
+  wait_for:
+    port: "{{ mysql_port }}"
+    delay: 2
+    timeout: 30
+  tags:
+    - database
+    - mysql
+
+- name: "{{ env }} - 备份原始MySQL配置"
+  copy:
+    src: /etc/mysql/mysql.cnf
+    dest: "/backup/mysql.cnf.{{ ansible_date_time.iso8601 }}"
+    remote_src: yes
+    backup: yes
+  ignore_errors: yes
+  tags:
+    - database
+    - mysql
+
+- name: "{{ env }} - 配置MySQL"
+  template:
+    src: mysql.cnf.j2
+    dest: /etc/mysql/mysql.cnf
+    owner: root
+    group: root
+    mode: "0644"
+    backup: yes
+  notify: restart mysql
+  tags:
+    - database
+    - mysql
+
+- name: "{{ env }} - 配置MySQL服务器参数"
+  template:
+    src: mysqld.cnf.j2
+    dest: /etc/mysql/mysql.conf.d/mysqld.cnf
+    owner: root
+    group: root
+    mode: "0644"
+    backup: yes
+  notify: restart mysql
+  tags:
+    - database
+    - mysql
+
+- name: "{{ env }} - 创建数据库备份目录"
+  file:
+    path: "{{ backup_path }}/database"
+    state: directory
+    owner: mysql
+    group: mysql
+    mode: "0755"
+  tags:
+    - database
+    - backup
+
+- name: "{{ env }} - 设置root密码"
+  mysql_user:
+    name: root
+    password: "{{ mysql_root_password }}"
+    login_unix_socket: /var/run/mysqld/mysqld.sock
+  no_log: yes
+  tags:
+    - database
+    - security
+
+- name: "{{ env }} - 删除匿名MySQL用户"
+  mysql_user:
+    name: ''
+    host: "{{ item }}"
+    state: absent
+    login_user: root
+    login_password: "{{ mysql_root_password }}"
+  no_log: yes
+  loop:
+    - localhost
+    - "{{ ansible_fqdn }}"
+  tags:
+    - database
+    - security
+
+- name: "{{ env }} - 删除MySQL测试数据库"
+  mysql_db:
+    name: test
+    state: absent
+    login_user: root
+    login_password: "{{ mysql_root_password }}"
+  no_log: yes
+  tags:
+    - database
+    - security
+
+- name: "{{ env }} - 创建应用数据库"
+  mysql_db:
+    name: "{{ app_name }}"
+    state: present
+    login_user: root
+    login_password: "{{ mysql_root_password }}"
+  no_log: yes
+  tags:
+    - database
+    - app
+
+- name: "{{ env }} - 创建数据库用户"
+  mysql_user:
+    name: "{{ app_user }}"
+    password: "{{ vault_db_password }}"
+    priv: "{{ app_name }}.*:ALL"
+    host: '%'
+    login_user: root
+    login_password: "{{ mysql_root_password }}"
+  no_log: yes
+  tags:
+    - database
+    - users
+
+- name: "{{ env }} - 配置MySQL主从复制"
+  template:
+    src: replication.sql.j2
+    dest: "/tmp/replication.sql"
+    owner: root
+    group: root
+    mode: "0600"
+  tags:
+    - database
+    - replication
+
+- name: "{{ env }} - 刷新MySQL权限"
+  command: mysql -uroot -p{{ mysql_root_password }} -e "FLUSH PRIVILEGES;"
+  no_log: yes
+  tags:
+    - database
+    - security
+
+- name: "{{ env }} - 启用binlog"
+  lineinfile:
+    path: /etc/mysql/mysql.conf.d/mysqld.cnf
+    regexp: "^server-id"
+    line: "server-id = {{ groups['dbservers'].index(inventory_hostname) + 1 }}"
+  notify: restart mysql
+  tags:
+    - database
+    - replication

@@ -1,0 +1,15 @@
+# 全局变量
+env: production
+app_name: myapp
+app_version: 1.0.0
+
+# 用户和权限
+app_user: appuser
+app_group: appgroup
+app_uid: 1000
+app_gid: 1000
+
+# 路径配置
+base_path: /opt/app
+log_path: /var/log/myapp
+backup_path: /backup/myapp

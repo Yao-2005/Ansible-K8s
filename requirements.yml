@@ -1,0 +1,10 @@
+---
+# Ansible Galaxy要求
+
+collections:
+  - name: community.mysql
+    version: ">=3.0.0"
+  - name: community.general
+    version: ">=3.0.0"
+  - name: ansible.posix
+    version: ">=1.0.0"

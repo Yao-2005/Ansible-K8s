@@ -1,0 +1,23 @@
+-- 数据库复制配置
+
+-- 创建复制用户
+CREATE USER IF NOT EXISTS 'repl'@'%' IDENTIFIED BY '{{ vault_repl_password }}';
+GRANT REPLICATION SLAVE ON *.* TO 'repl'@'%';
+
+-- 配置master
+{% if inventory_hostname in groups['dbservers'][0] %}
+RESET MASTER;
+SHOW MASTER STATUS;
+{% endif %}
+
+-- 配置slave
+{% if inventory_hostname not in groups['dbservers'][0] %}
+CHANGE MASTER TO
+  MASTER_HOST='{{ groups["dbservers"][0] }}',
+  MASTER_USER='repl',
+  MASTER_PASSWORD='{{ vault_repl_password }}',
+  MASTER_PORT={{ mysql_port }};
+
+START SLAVE;
+SHOW SLAVE STATUS;
+{% endif %}

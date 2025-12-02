@@ -1,0 +1,5 @@
+# Vault变量示例文件（实际使用时重命名为.vault，使用ansible-vault管理）
+
+vault_mysql_root_password: "your_secure_mysql_root_password"
+vault_db_password: "your_app_database_password"
+vault_repl_password: "your_replication_password"

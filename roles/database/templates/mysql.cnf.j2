@@ -1,0 +1,47 @@
+#
+# The MySQL database server configuration file.
+#
+
+[mysqld_safe]
+socket = /var/run/mysqld/mysqld.sock
+nice = 0
+
+[mysqld]
+# 基本设置
+user = mysql
+pid-file = /var/run/mysqld/mysqld.pid
+socket = /var/run/mysqld/mysqld.sock
+port = {{ mysql_port }}
+basedir = /usr
+datadir = /var/lib/mysql
+tmpdir = /tmp
+
+# 连接设置
+max_connections = {{ mysql_max_connections }}
+max_allowed_packet = 256M
+thread_stack = 192K
+thread_cache_size = 8
+myisam_recover_options = BACKUP
+
+# InnoDB设置
+default-storage-engine = InnoDB
+innodb_buffer_pool_size = {{ mysql_innodb_buffer_pool_size }}
+innodb_log_file_size = 512M
+innodb_file_per_table = 1
+innodb_flush_method = O_DIRECT
+innodb_flush_log_at_trx_commit = 2
+
+# 字符集
+character-set-server = utf8mb4
+collation-server = utf8mb4_unicode_ci
+
+# 二进制日志
+log_bin = /var/log/mysql/mysql-bin.log
+binlog_format = ROW
+expire_logs_days = 7
+max_binlog_size = 100M
+
+# 慢查询日志
+slow_query_log = 1
+slow_query_log_file = /var/log/mysql/slow.log
+long_query_time = 2

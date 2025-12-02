@@ -1,0 +1,129 @@
+---
+# Web服务器角色 - Nginx安装和配置
+
+- name: "{{ env }} - 安装Nginx"
+  apt:
+    name: nginx
+    state: present
+  tags:
+    - web
+    - nginx
+
+- name: "{{ env }} - 创建Nginx配置目录"
+  file:
+    path: /etc/nginx/conf.d
+    state: directory
+    mode: "0755"
+  tags:
+    - web
+    - nginx
+
+- name: "{{ env }} - 备份原始Nginx配置"
+  copy:
+    src: /etc/nginx/nginx.conf
+    dest: "/backup/nginx.conf.{{ ansible_date_time.iso8601 }}"
+    remote_src: yes
+    backup: yes
+  ignore_errors: yes
+  tags:
+    - web
+    - nginx
+
+- name: "{{ env }} - 配置Nginx主配置文件"
+  template:
+    src: nginx.conf.j2
+    dest: /etc/nginx/nginx.conf
+    owner: root
+    group: root
+    mode: "0644"
+    backup: yes
+  notify: restart nginx
+  tags:
+    - web
+    - nginx
+
+- name: "{{ env }} - 配置应用虚拟主机"
+  template:
+    src: vhost.conf.j2
+    dest: "/etc/nginx/conf.d/{{ app_name }}.conf"
+    owner: root
+    group: root
+    mode: "0644"
+    backup: yes
+  notify: restart nginx
+  tags:
+    - web
+    - nginx
+    - vhost
+
+- name: "{{ env }} - 测试Nginx配置"
+  command: nginx -t
+  register: nginx_test
+  changed_when: False
+  tags:
+    - web
+    - nginx
+
+- name: "{{ env }} - 启动Nginx服务"
+  systemd:
+    name: nginx
+    enabled: yes
+    state: started
+  tags:
+    - web
+    - nginx
+
+- name: "{{ env }} - 安装PHP-FPM"
+  apt:
+    name:
+      - php-fpm
+      - php-mysql
+      - php-curl
+      - php-gd
+      - php-xml
+    state: present
+  tags:
+    - web
+    - php
+
+- name: "{{ env }} - 启动PHP-FPM服务"
+  systemd:
+    name: php-fpm
+    enabled: yes
+    state: started
+  tags:
+    - web
+    - php
+
+- name: "{{ env }} - 创建应用目录"
+  file:
+    path: "{{ base_path }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0755"
+  tags:
+    - web
+    - app
+
+- name: "{{ env }} - 配置Nginx日志"
+  file:
+    path: "{{ log_path }}"
+    state: directory
+    owner: www-data
+    group: "{{ app_group }}"
+    mode: "0755"
+  tags:
+    - web
+    - logging
+
+- name: "{{ env }} - 配置日志轮转"
+  template:
+    src: logrotate.j2
+    dest: "/etc/logrotate.d/{{ app_name }}"
+    owner: root
+    group: root
+    mode: "0644"
+  tags:
+    - web
+    - logging

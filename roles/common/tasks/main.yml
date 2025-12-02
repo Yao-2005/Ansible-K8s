@@ -1,0 +1,159 @@
+---
+# common角色 - 通用任务
+
+- name: "{{ env }} - 更新系统包"
+  apt:
+    update_cache: yes
+    cache_valid_time: 3600
+  tags:
+    - common
+    - packages
+
+- name: "{{ env }} - 安装基础工具"
+  apt:
+    name: "{{ packages }}"
+    state: present
+  vars:
+    packages:
+      - curl
+      - wget
+      - git
+      - htop
+      - vim
+      - net-tools
+      - sudo
+  tags:
+    - common
+    - packages
+
+- name: "{{ env }} - 创建应用用户"
+  user:
+    name: "{{ app_user }}"
+    uid: "{{ app_uid }}"
+    group: "{{ app_group }}"
+    groups: sudo
+    shell: /bin/bash
+    home: "{{ base_path }}"
+    createhome: yes
+    state: present
+  tags:
+    - common
+    - users
+
+- name: "{{ env }} - 创建应用组"
+  group:
+    name: "{{ app_group }}"
+    gid: "{{ app_gid }}"
+    state: present
+  tags:
+    - common
+    - users
+
+- name: "{{ env }} - 创建目录结构"
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0755"
+  loop:
+    - "{{ base_path }}"
+    - "{{ log_path }}"
+    - "{{ backup_path }}"
+  tags:
+    - common
+    - directories
+
+- name: "{{ env }} - 配置时区"
+  timezone:
+    name: "Asia/Shanghai"
+  notify: restart system
+  tags:
+    - common
+    - system
+
+- name: "{{ env }} - 配置系统限制"
+  lineinfile:
+    path: /etc/security/limits.conf
+    line: "{{ item }}"
+    state: present
+  loop:
+    - "{{ app_user }} soft nofile 65535"
+    - "{{ app_user }} hard nofile 65535"
+    - "{{ app_user }} soft nproc 32768"
+    - "{{ app_user }} hard nproc 32768"
+  tags:
+    - common
+    - system
+
+- name: "{{ env }} - 配置sysctl参数"
+  sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_set: yes
+    state: present
+  loop:
+    - { key: "net.ipv4.ip_forward", value: "1" }
+    - { key: "net.ipv4.tcp_fin_timeout", value: "30" }
+    - { key: "net.ipv4.tcp_tw_reuse", value: "1" }
+    - { key: "net.core.somaxconn", value: "65535" }
+  tags:
+    - common
+    - system
+
+- name: "{{ env }} - 配置SSH安全"
+  lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    state: present
+  loop:
+    - { regexp: "^PermitRootLogin", line: "PermitRootLogin no" }
+    - { regexp: "^PasswordAuthentication", line: "PasswordAuthentication no" }
+    - { regexp: "^Port", line: "Port 22" }
+  notify: restart sshd
+  tags:
+    - common
+    - security
+
+- name: "{{ env }} - 配置firewall"
+  ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop:
+    - "22"
+    - "80"
+    - "443"
+  tags:
+    - common
+    - firewall
+
+- name: "{{ env }} - 启用firewall"
+  ufw:
+    state: enabled
+  tags:
+    - common
+    - firewall
+
+- name: "{{ env }} - 安装监控工具"
+  apt:
+    name:
+      - prometheus-node-exporter
+      - chrony
+    state: present
+  tags:
+    - common
+    - monitoring
+
+- name: "{{ env }} - 启动常用服务"
+  systemd:
+    name: "{{ item }}"
+    enabled: yes
+    state: started
+  loop:
+    - ssh
+    - chrony
+  tags:
+    - common
+    - services

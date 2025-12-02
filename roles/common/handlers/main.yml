@@ -1,0 +1,12 @@
+---
+# common角色处理程序
+
+- name: restart sshd
+  systemd:
+    name: sshd
+    state: restarted
+
+- name: restart system
+  reboot:
+    msg: "Rebooting system"
+    delay: 10

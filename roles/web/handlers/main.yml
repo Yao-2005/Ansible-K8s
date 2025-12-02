@@ -1,0 +1,17 @@
+---
+# Web服务器角色处理程序
+
+- name: restart nginx
+  systemd:
+    name: nginx
+    state: restarted
+
+- name: reload nginx
+  systemd:
+    name: nginx
+    state: reloaded
+
+- name: restart php-fpm
+  systemd:
+    name: php-fpm
+    state: restarted

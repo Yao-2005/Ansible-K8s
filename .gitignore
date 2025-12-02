@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Ansible
+*.vault
+.vault_pass
+inventory/dynamic/
+roles/**/files/*.key
+roles/**/files/*.pem
+
+# Logs
+logs/
+*.log
+
+# Backups
+backup/
+*.bak
+*.backup
+
+# Temporary
+.tmp/
+/tmp/
+
+# Environment
+.env
+.env.local

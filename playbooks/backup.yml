@@ -1,0 +1,69 @@
+---
+# 备份playbook
+
+- name: "备份数据库和应用"
+  hosts: all
+  become: yes
+  vars:
+    backup_dir: "/backup/{{ ansible_date_time.date }}"
+  
+  tasks:
+    - name: "创建备份目录"
+      file:
+        path: "{{ backup_dir }}"
+        state: directory
+        mode: "0755"
+      tags:
+        - backup
+        - prepare
+
+    - name: "备份数据库"
+      mysql_db:
+        name: "{{ app_name }}"
+        state: dump
+        target: "{{ backup_dir }}/{{ app_name }}_{{ ansible_date_time.iso8601 }}.sql"
+        login_user: root
+        login_password: "{{ mysql_root_password }}"
+      become_user: root
+      when: inventory_hostname in groups['dbservers']
+      tags:
+        - backup
+        - database
+
+    - name: "备份应用数据"
+      archive:
+        path:
+          - "{{ base_path }}"
+          - "{{ log_path }}"
+        dest: "{{ backup_dir }}/app_{{ ansible_date_time.iso8601 }}.tar.gz"
+        format: gz
+        mode: "0600"
+      when: inventory_hostname in groups['webservers']
+      tags:
+        - backup
+        - app
+
+    - name: "清理旧备份"
+      find:
+        path: "{{ backup_path }}"
+        age: 30d
+        recurse: yes
+      register: old_backups
+      tags:
+        - backup
+        - cleanup
+
+    - name: "删除旧备份文件"
+      file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ old_backups.files }}"
+      tags:
+        - backup
+        - cleanup
+
+    - name: "备份完成"
+      debug:
+        msg: "备份已保存到{{ backup_dir }}"
+      tags:
+        - backup

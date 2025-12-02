@@ -1,0 +1,90 @@
+---
+# 应用部署playbook
+
+- name: "部署应用"
+  hosts: webservers
+  become: yes
+  vars:
+    app_repo: "https://github.com/username/myapp.git"
+    app_branch: "main"
+    app_dest: "{{ base_path }}/app"
+  
+  tasks:
+    - name: "获取应用代码"
+      git:
+        repo: "{{ app_repo }}"
+        dest: "{{ app_dest }}"
+        version: "{{ app_branch }}"
+        update: yes
+      register: git_result
+      tags:
+        - deploy
+        - code
+
+    - name: "设置代码权限"
+      file:
+        path: "{{ app_dest }}"
+        owner: "{{ app_user }}"
+        group: "{{ app_group }}"
+        mode: "0755"
+        recurse: yes
+      tags:
+        - deploy
+        - permissions
+
+    - name: "安装应用依赖"
+      command: "composer install --no-dev --optimize-autoloader"
+      args:
+        chdir: "{{ app_dest }}"
+      become_user: "{{ app_user }}"
+      when: git_result.changed
+      tags:
+        - deploy
+        - dependencies
+
+    - name: "运行数据库迁移"
+      command: "php artisan migrate --force"
+      args:
+        chdir: "{{ app_dest }}"
+      become_user: "{{ app_user }}"
+      when: git_result.changed
+      tags:
+        - deploy
+        - migration
+
+    - name: "清除应用缓存"
+      command: "php artisan cache:clear"
+      args:
+        chdir: "{{ app_dest }}"
+      become_user: "{{ app_user }}"
+      tags:
+        - deploy
+        - cache
+
+    - name: "重启PHP-FPM"
+      systemd:
+        name: php-fpm
+        state: restarted
+      when: git_result.changed
+      tags:
+        - deploy
+        - services
+
+    - name: "验证应用健康状况"
+      uri:
+        url: "http://localhost/health"
+        method: GET
+        status_code: 200
+      register: health_check
+      retries: 3
+      delay: 10
+      tags:
+        - deploy
+        - verify
+
+    - name: "部署完成"
+      debug:
+        msg: "应用已成功部署到{{ inventory_hostname }}"
+      when: health_check.status == 200
+      tags:
+        - deploy

@@ -1,0 +1,28 @@
+---
+# 主部署playbook
+
+- name: "部署应用基础设施"
+  hosts: all
+  become: yes
+  roles:
+    - role: common
+      tags:
+        - always
+
+- name: "部署Web服务器"
+  hosts: webservers
+  become: yes
+  roles:
+    - role: web
+      tags:
+        - web
+        - webservers
+
+- name: "部署数据库服务器"
+  hosts: dbservers
+  become: yes
+  roles:
+    - role: database
+      tags:
+        - database
+        - dbservers
